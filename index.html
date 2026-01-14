@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Secret Santa - Secure Gift Exchange</title>
+    <title>Names from a Hat - Secure Random Pairing</title>
     <link rel="stylesheet" href="css/main.css">
     <link rel="stylesheet" href="css/components.css">
     <link rel="stylesheet" href="css/animations.css">
@@ -11,7 +11,7 @@
 <body>
     <div class="container">
         <header>
-            <h1>Secret Santa</h1>
+            <h1>Names from a Hat</h1>
             <nav>
                 <button onclick="navigateTo('register')" class="nav-btn">Register</button>
                 <button onclick="navigateTo('view')" class="nav-btn">View Assignment</button>
@@ -24,8 +24,8 @@
             <!-- Registration View -->
             <div id="register-view" class="view active">
                 <div class="view-content">
-                    <h2>Register for Secret Santa</h2>
-                    <p class="description">Enter your details to join the Secret Santa exchange. You'll receive a private key to view your assignment later.</p>
+                    <h2>Register for Pairing</h2>
+                    <p class="description">Enter your details to join the Names from a Hat pairing event. You'll receive a private key to view your assignment later.</p>
 
                     <form id="registration-form" class="card">
                         <div class="form-group">
@@ -48,7 +48,7 @@
 
                         <div class="warning-box">
                             <strong>⚠️ IMPORTANT: Save Your Private Key!</strong>
-                            <p>You will need this key to view your Secret Santa assignment. This key cannot be recovered if lost!</p>
+                            <p>You will need this key to view your pairing assignment. This key cannot be recovered if lost!</p>
                         </div>
 
                         <div class="key-display">
@@ -72,8 +72,8 @@
             <!-- View Assignment View -->
             <div id="view-view" class="view">
                 <div class="view-content">
-                    <h2>View Your Secret Santa Assignment</h2>
-                    <p class="description">Upload or paste your private key to see who you're Secret Santa for.</p>
+                    <h2>View Your Assignment</h2>
+                    <p class="description">Upload or paste your private key to see who you're paired with.</p>
 
                     <div class="card">
                         <div class="form-group">
@@ -103,8 +103,8 @@
                     </div>
 
                     <div id="assignment-display" class="assignment-card hidden">
-                        <div class="assignment-icon">🎅</div>
-                        <h3>You are Secret Santa for:</h3>
+                        <div class="assignment-icon">🎲</div>
+                        <h3>You are paired with:</h3>
                         <div class="assignment-details">
                             <p class="target-name" id="target-name"></p>
                             <p class="assigned-date" id="assigned-date"></p>
@@ -160,7 +160,7 @@
 
                         <div class="card">
                             <h3>Generate Assignments</h3>
-                            <p class="description">This will randomly assign Secret Santa pairs and encrypt each assignment with the recipient's public key.</p>
+                            <p class="description">This will randomly assign pairs and encrypt each assignment with the recipient's public key.</p>
                             <button onclick="generateAssignments()" id="generate-btn" class="btn btn-primary">Generate Assignments</button>
                             <div id="assignment-result" class="success-message hidden"></div>
                         </div>
@@ -224,7 +224,7 @@
         </main>
 
         <footer>
-            <p>Secure Secret Santa &copy; 2026 | All assignments are end-to-end encrypted</p>
+            <p>Names from a Hat &copy; 2026 | All assignments are end-to-end encrypted</p>
         </footer>
     </div>
 

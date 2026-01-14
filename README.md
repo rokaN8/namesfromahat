@@ -1,6 +1,6 @@
-# Secret Santa - Secure Gift Exchange Application
+# Names from a Hat - Secure Random Pairing Application
 
-A secure, no-authentication Secret Santa web application where participants can register, admins can randomly assign Secret Santa pairs, and users can view their assignments using end-to-end encryption with public/private key cryptography.
+A secure, no-authentication random pairing web application where participants can register, admins can randomly assign pairs, and users can view their assignments using end-to-end encryption with public/private key cryptography.
 
 ## Features
 
@@ -21,7 +21,7 @@ A secure, no-authentication Secret Santa web application where participants can 
 ## Project Structure
 
 ```
-secretsanta/
+namesfromhat/
 ├── index.html              # Main single-page application
 ├── css/
 │   ├── main.css           # Core layout and styles
@@ -174,7 +174,7 @@ Your app will be live at `https://your-project-id.web.app`
 3. Select branch and root folder
 4. Save
 
-Your app will be live at `https://username.github.io/secretsanta`
+Your app will be live at `https://username.github.io/namesfromhat`
 
 **Important**: GitHub Pages uses HTTPS automatically, which is required for Web Crypto API.
 
@@ -196,7 +196,7 @@ Your app will be live at `https://username.github.io/secretsanta`
 2. Enter your email address
 3. Upload your private key file OR paste the private key JSON
 4. Click "View My Assignment"
-5. Your Secret Santa target will be displayed (name and email)
+5. Your assignment will be displayed (name and assignment details)
 
 ### For Admins
 
@@ -272,7 +272,7 @@ Requires HTTPS (except localhost for development).
 
 ### Resetting for Next Year
 
-To clear all data for a new Secret Santa event:
+To clear all data for a new pairing event:
 
 1. In Firebase Console, go to Firestore Database
 2. Delete the `assignments` collection
@@ -304,7 +304,7 @@ Potential features for future versions:
 
 - Email notifications when assignments are ready (Firebase Cloud Functions)
 - Wishlist feature (encrypted with participant's own key)
-- Multiple Secret Santa groups support
+- Multiple pairing groups support
 - QR code generation for mobile private key storage
 - Audit log (when assignments viewed, without revealing who/what)
 - Budget limit settings

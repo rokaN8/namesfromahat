@@ -140,7 +140,7 @@
         Utils.hideError('admin-error');
 
         // Confirm action
-        if (!Utils.confirm('Are you sure you want to generate Secret Santa assignments?\n\nThis cannot be undone!')) {
+        if (!Utils.confirm('Are you sure you want to generate random pairings?\n\nThis cannot be undone!')) {
             return;
         }
 
@@ -159,7 +159,7 @@
             }
 
             // Generate assignments
-            console.log(`Generating assignments for ${participants.length} participants...`);
+            console.log(`Generating random pairings for ${participants.length} participants...`);
             const assignments = generateSecretSantaAssignments(participants);
 
             // Encrypt and store assignments
@@ -190,7 +190,7 @@
 
             // Show success message
             const resultElement = document.getElementById('assignment-result');
-            resultElement.textContent = `✓ Success! ${participants.length} Secret Santa assignments have been generated and encrypted.`;
+            resultElement.textContent = `✓ Success! ${participants.length} random pairings have been generated and encrypted.`;
             resultElement.classList.remove('hidden');
 
             // Disable generate button
@@ -211,9 +211,9 @@
     };
 
     /**
-     * Generate Secret Santa assignments using derangement algorithm
+     * Generate random pairings using derangement algorithm
      * @param {Array} participants - Array of participant objects
-     * @returns {Array} - Array of assignments { giverId, receiver }
+     * @returns {Array} - Array of pairings { giverId, receiver }
      */
     function generateSecretSantaAssignments(participants) {
         const maxAttempts = 100;

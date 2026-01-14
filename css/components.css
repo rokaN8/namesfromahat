@@ -2,7 +2,7 @@
 
 /* Cards */
 .card {
-    background: #f7fafc;
+    background: var(--card-bg);
     border: 1px solid var(--border-color);
     border-radius: 8px;
     padding: 30px;
@@ -32,6 +32,8 @@
     font-size: 1rem;
     font-family: inherit;
     transition: border-color 0.3s ease;
+    background: var(--background);
+    color: var(--text-primary);
 }
 
 .form-group input:focus,
@@ -84,9 +86,10 @@
 }
 
 .btn-primary:disabled {
-    background: #cbd5e0;
+    background: #475569;
     cursor: not-allowed;
     transform: none;
+    opacity: 0.6;
 }
 
 .btn-secondary {
@@ -96,7 +99,7 @@
 }
 
 .btn-secondary:hover {
-    background: #0f4525;
+    background: #6d28d9;
     transform: translateY(-2px);
     box-shadow: var(--shadow);
 }
@@ -114,7 +117,7 @@
     height: 80px;
     line-height: 80px;
     border-radius: 50%;
-    background: #c6f6d5;
+    background: rgba(16, 185, 129, 0.2);
     margin: 0 auto 20px;
 }
 
@@ -126,7 +129,7 @@
 
 /* Warning Box */
 .warning-box {
-    background: #fef5e7;
+    background: rgba(245, 158, 11, 0.15);
     border: 2px solid var(--warning-color);
     border-radius: 8px;
     padding: 20px;
@@ -142,7 +145,7 @@
 }
 
 .warning-box p {
-    color: #744210;
+    color: var(--text-secondary);
     margin: 0;
 }
 
@@ -168,7 +171,8 @@
     font-size: 0.75rem;
     resize: vertical;
     margin-bottom: 15px;
-    background: #f7fafc;
+    background: var(--background);
+    color: var(--text-primary);
 }
 
 .key-display button {
@@ -193,7 +197,7 @@
 }
 
 .divider span {
-    background: #f7fafc;
+    background: var(--card-bg);
     padding: 0 15px;
     position: relative;
     color: var(--text-secondary);
@@ -202,7 +206,7 @@
 
 /* Assignment Card */
 .assignment-card {
-    background: linear-gradient(135deg, #c41e3a 0%, #8b1428 100%);
+    background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
     color: white;
     padding: 40px;
     border-radius: 12px;
@@ -256,7 +260,7 @@
 
 /* Messages */
 .error-message {
-    background: #fed7d7;
+    background: rgba(239, 68, 68, 0.15);
     color: var(--error-color);
     padding: 15px 20px;
     border-radius: 8px;
@@ -266,7 +270,7 @@
 }
 
 .success-message {
-    background: #c6f6d5;
+    background: rgba(16, 185, 129, 0.15);
     color: var(--success-color);
     padding: 15px 20px;
     border-radius: 8px;
@@ -287,7 +291,7 @@ table {
 }
 
 table thead {
-    background: #edf2f7;
+    background: var(--background);
 }
 
 table th {
@@ -301,10 +305,11 @@ table th {
 table td {
     padding: 12px;
     border-bottom: 1px solid var(--border-color);
+    color: var(--text-primary);
 }
 
 table tbody tr:hover {
-    background: #f7fafc;
+    background: var(--background);
 }
 
 /* Stats and Badges */
@@ -331,12 +336,12 @@ table tbody tr:hover {
 }
 
 .status-badge.pending {
-    background: #fed7d7;
+    background: rgba(239, 68, 68, 0.2);
     color: var(--error-color);
 }
 
 .status-badge.completed {
-    background: #c6f6d5;
+    background: rgba(16, 185, 129, 0.2);
     color: var(--success-color);
 }
 

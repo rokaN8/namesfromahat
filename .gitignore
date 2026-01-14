@@ -5,6 +5,7 @@
 # Ignore .MD Files
 QUICKSTART.md
 SECURITY-SETUP.md
+CLAUDE.md
 *nul*
 
 # Firebase Hosting

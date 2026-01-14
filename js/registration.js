@@ -124,12 +124,12 @@
 
         // Sanitize filename
         const safeName = currentParticipantData.name.replace(/[^a-z0-9]/gi, '-').toLowerCase();
-        const filename = `secretsanta-${safeName}-privatekey.json`;
+        const filename = `namesfromhat-${safeName}-privatekey.json`;
 
         Utils.downloadJSON(privateKeyData, filename);
 
         // Show confirmation
-        alert('✓ Private key downloaded successfully!\n\nKeep this file safe - you\'ll need it to view your Secret Santa assignment.');
+        alert('✓ Private key downloaded successfully!\n\nKeep this file safe - you\'ll need it to view your assignment.');
     };
 
     /**
