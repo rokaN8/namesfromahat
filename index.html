@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secret Santa - Secure Gift Exchange</title>
+    <link rel="stylesheet" href="css/main.css">
+    <link rel="stylesheet" href="css/components.css">
+    <link rel="stylesheet" href="css/animations.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Secret Santa</h1>
+            <nav>
+                <button onclick="navigateTo('register')" class="nav-btn">Register</button>
+                <button onclick="navigateTo('view')" class="nav-btn">View Assignment</button>
+                <button onclick="navigateTo('participants')" class="nav-btn">Participants List</button>
+                <button onclick="navigateTo('admin')" class="nav-btn">Admin</button>
+            </nav>
+        </header>
+
+        <main>
+            <!-- Registration View -->
+            <div id="register-view" class="view active">
+                <div class="view-content">
+                    <h2>Register for Secret Santa</h2>
+                    <p class="description">Enter your details to join the Secret Santa exchange. You'll receive a private key to view your assignment later.</p>
+
+                    <form id="registration-form" class="card">
+                        <div class="form-group">
+                            <label for="registration-code">Registration Code</label>
+                            <input type="password" id="registration-code" name="registration-code" required placeholder="Enter invitation code">
+                            <small style="display: block; margin-top: 5px; color: #718096;">This code was shared with you by the admin</small>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="name">Name</label>
+                            <input type="text" id="name" name="name" required placeholder="Your full name">
+                        </div>
+
+                        <button type="submit" class="btn btn-primary">Register</button>
+                    </form>
+
+                    <div id="registration-success" class="success-screen hidden">
+                        <div class="success-icon">✓</div>
+                        <h3>Registration Successful!</h3>
+
+                        <div class="warning-box">
+                            <strong>⚠️ IMPORTANT: Save Your Private Key!</strong>
+                            <p>You will need this key to view your Secret Santa assignment. This key cannot be recovered if lost!</p>
+                        </div>
+
+                        <div class="key-display">
+                            <label>Your Private Key:</label>
+                            <textarea id="private-key-display" readonly></textarea>
+                            <button onclick="downloadPrivateKey()" class="btn btn-secondary">Download Key File</button>
+                            <button onclick="copyPrivateKey()" class="btn btn-secondary">Copy to Clipboard</button>
+                        </div>
+
+                        <button onclick="resetRegistration()" class="btn btn-primary">Back to Home</button>
+                    </div>
+
+                    <div class="error-message hidden" id="registration-error"></div>
+                    <div class="loading-spinner hidden" id="registration-loading">
+                        <div class="spinner"></div>
+                        <p>Generating your secure keys...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- View Assignment View -->
+            <div id="view-view" class="view">
+                <div class="view-content">
+                    <h2>View Your Secret Santa Assignment</h2>
+                    <p class="description">Upload or paste your private key to see who you're Secret Santa for.</p>
+
+                    <div class="card">
+                        <div class="form-group">
+                            <label for="participant-id-input">Your Participant ID</label>
+                            <input type="text" id="participant-id-input" name="participant-id-input" required placeholder="Enter your participant ID from your private key">
+                        </div>
+
+                        <div class="key-input-section">
+                            <h3>Provide Your Private Key</h3>
+
+                            <div class="form-group">
+                                <label for="key-file">Upload Key File</label>
+                                <input type="file" id="key-file" accept=".json" onchange="handleKeyFileUpload(event)">
+                            </div>
+
+                            <div class="divider">
+                                <span>OR</span>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="key-paste">Paste Private Key JSON</label>
+                                <textarea id="key-paste" rows="8" placeholder='{"privateKey": {...}}'></textarea>
+                            </div>
+                        </div>
+
+                        <button onclick="decryptAndViewAssignment()" class="btn btn-primary">View My Assignment</button>
+                    </div>
+
+                    <div id="assignment-display" class="assignment-card hidden">
+                        <div class="assignment-icon">🎅</div>
+                        <h3>You are Secret Santa for:</h3>
+                        <div class="assignment-details">
+                            <p class="target-name" id="target-name"></p>
+                            <p class="assigned-date" id="assigned-date"></p>
+                        </div>
+                        <button onclick="clearAssignment()" class="btn btn-secondary">Clear</button>
+                    </div>
+
+                    <div class="error-message hidden" id="view-error"></div>
+                    <div class="loading-spinner hidden" id="view-loading">
+                        <div class="spinner"></div>
+                        <p>Decrypting your assignment...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Admin View -->
+            <div id="admin-view" class="view">
+                <div class="view-content">
+                    <h2>Admin Console</h2>
+
+                    <div id="admin-login" class="card">
+                        <h3>Admin Authentication</h3>
+                        <div class="form-group">
+                            <label for="admin-password">Admin Password</label>
+                            <input type="password" id="admin-password" placeholder="Enter admin password">
+                        </div>
+                        <button onclick="adminLogin()" class="btn btn-primary">Login</button>
+                        <div class="error-message hidden" id="admin-login-error"></div>
+                    </div>
+
+                    <div id="admin-console" class="hidden">
+                        <div class="card">
+                            <h3>Participants</h3>
+                            <div class="participant-stats">
+                                <span id="participant-count">0 participants registered</span>
+                                <span id="assignment-status" class="status-badge"></span>
+                            </div>
+
+                            <div class="table-container">
+                                <table id="participants-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Name</th>
+                                            <th>Participant ID</th>
+                                            <th>Registered At</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="participants-tbody">
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <h3>Generate Assignments</h3>
+                            <p class="description">This will randomly assign Secret Santa pairs and encrypt each assignment with the recipient's public key.</p>
+                            <button onclick="generateAssignments()" id="generate-btn" class="btn btn-primary">Generate Assignments</button>
+                            <div id="assignment-result" class="success-message hidden"></div>
+                        </div>
+
+                        <div class="error-message hidden" id="admin-error"></div>
+                        <div class="loading-spinner hidden" id="admin-loading">
+                            <div class="spinner"></div>
+                            <p>Generating and encrypting assignments...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Participants List View -->
+            <div id="participants-view" class="view">
+                <div class="view-content">
+                    <h2>Participants List</h2>
+                    <p class="description">Enter the registration code to view all registered participants.</p>
+
+                    <!-- Code Entry Form -->
+                    <div id="participants-login" class="card">
+                        <div class="form-group">
+                            <label for="participants-code">Registration Code</label>
+                            <input type="password" id="participants-code" placeholder="Enter registration code">
+                        </div>
+                        <button onclick="verifyAndLoadParticipants()" class="btn btn-primary">View Participants</button>
+                        <div class="error-message hidden" id="participants-login-error"></div>
+                    </div>
+
+                    <!-- Participants List (hidden until code verified) -->
+                    <div id="participants-list-container" class="hidden">
+                        <div class="card">
+                            <div class="participant-stats">
+                                <span id="total-participants-count">0 participants registered</span>
+                            </div>
+
+                            <div class="table-container">
+                                <table id="participants-list-table">
+                                    <thead>
+                                        <tr>
+                                            <th>#</th>
+                                            <th>Name</th>
+                                            <th>Registered At</th>
+                                            <th>Has Assignment</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="participants-list-tbody">
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="error-message hidden" id="participants-error"></div>
+                        <div class="loading-spinner hidden" id="participants-loading">
+                            <div class="spinner"></div>
+                            <p>Loading participants...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <footer>
+            <p>Secure Secret Santa &copy; 2026 | All assignments are end-to-end encrypted</p>
+        </footer>
+    </div>
+
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+    <!-- Application Scripts -->
+    <script src="firebase-config.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/crypto.js"></script>
+    <script src="js/firebase.js"></script>
+    <script src="js/app.js"></script>
+    <script src="js/registration.js"></script>
+    <script src="js/view.js"></script>
+    <script src="js/admin.js"></script>
+    <script src="js/participants.js"></script>
+</body>
+</html>
