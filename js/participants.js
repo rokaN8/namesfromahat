@@ -12,16 +12,17 @@
             participants.sort((a, b) => b.registeredAt.localeCompare(a.registeredAt)); // newest first
 
             document.getElementById('total-participants-count').textContent =
-                `${participants.length} participant(s) registered`;
+                Utils.countParticipants(participants.length);
             document.getElementById('participants-list-tbody').innerHTML = participants.map((p, index) => `
                 <tr>
                     <td>${index + 1}</td>
                     <td>${Utils.sanitizeHTML(Utils.maskName(p.name))}</td>
-                    <td>${Utils.formatDate(p.registeredAt)}</td>
+                    <td class="date">${Utils.formatDate(p.registeredAt)}</td>
                 </tr>`).join('');
+            document.getElementById('participants-list-container').classList.remove('hidden');
         } catch (error) {
             console.error('Failed to load participants:', error);
-            Utils.showError('participants-error', 'Failed to load participants: ' + error.message);
+            Utils.showError('participants-error', "Couldn't load the participants. " + FirebaseModule.friendlyError(error).message, loadParticipants);
         } finally {
             Utils.hideLoading('participants-loading');
         }

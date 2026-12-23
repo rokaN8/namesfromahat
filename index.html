@@ -3,115 +3,159 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Names from a Hat - Secure Random Pairing</title>
+    <title>Names from a Hat</title>
+    <meta name="theme-color" content="#f7b32b">
+    <link rel="icon" href="img/hat.svg" type="image/svg+xml">
     <link rel="stylesheet" href="css/main.css">
     <link rel="stylesheet" href="css/components.css">
     <link rel="stylesheet" href="css/animations.css">
 </head>
 <body>
+    <!--
+    THESIS: the page is a paper slip sticking out of an upturned hat, not a dashboard card.
+    OWN-WORLD: marigold canvas, plum felt, tomato ribbon, candy-colored paper slips, fat soft headings, handwritten names.
+    STORY: put your name in, come back, unfold the slip only you are shown.
+    FIRST VIEWPORT: wordmark and nav on marigold; one paper sheet holding the task; its foot disappears into the hat.
+    FORM: owner's direction (warm, playful, hat and paper slips), no concept roll. SIGNATURE: the result unfolds in three and folds away again.
+    -->
     <div class="container">
         <header>
             <h1>Names from a Hat</h1>
-            <nav>
-                <button onclick="navigateTo('register')" class="nav-btn signed-out-only">Register</button>
-                <button onclick="navigateTo('view')" class="nav-btn">My Assignment</button>
-                <button onclick="navigateTo('participants')" class="nav-btn signed-in-only">Participants List</button>
-                <button onclick="navigateTo('admin')" class="nav-btn admin-only">Admin</button>
-                <button onclick="navigateTo('about')" class="nav-btn">About</button>
-                <button onclick="signOut()" class="nav-btn signed-in-only">Sign Out</button>
+            <nav aria-label="Main">
+                <a href="#register" class="nav-btn signed-out-only">Register</a>
+                <a href="#view" class="nav-btn signed-out-only">Log In</a>
+                <a href="#view" class="nav-btn signed-in-only">My Draw</a>
+                <a href="#participants" class="nav-btn signed-in-only">Participants</a>
+                <a href="#admin" class="nav-btn admin-only">Admin</a>
+                <a href="#about" class="nav-btn">About</a>
+                <button type="button" onclick="signOut()" class="nav-btn signed-in-only">Sign Out</button>
             </nav>
         </header>
 
         <main>
+            <p id="announcer" class="visually-hidden" role="status"></p>
+            <div class="error-message hidden" id="app-error" role="alert"></div>
+            <noscript><p class="error-message">This site needs JavaScript to encrypt and show your draw. Please turn it on and reload.</p></noscript>
+
             <!-- Registration View -->
             <div id="register-view" class="view active">
                 <div class="view-content">
-                    <h2>Register for Pairing</h2>
-                    <p class="description">Choose a password to join the Names from a Hat pairing event. You'll use your name and password to see your assignment later.</p>
+                    <div id="registration-start">
+                        <h2 tabindex="-1">Join the draw</h2>
+                        <p class="description">Already registered? <a href="#view">Log in to see who you drew</a></p>
 
-                    <form id="registration-form" class="card">
-                        <div class="form-group">
-                            <label for="registration-code">Registration Code</label>
-                            <input type="text" id="registration-code" required autocomplete="off" placeholder="Enter invitation code">
-                            <small class="hint">This code was shared with you by the admin</small>
-                        </div>
+                        <form id="registration-form">
+                            <div class="form-group">
+                                <label for="registration-code">Registration code</label>
+                                <input type="text" id="registration-code" required autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="registration-code-hint registration-code-error">
+                                <small class="hint" id="registration-code-hint">The person running the draw sent you this</small>
+                                <small class="field-error" id="registration-code-error"></small>
+                            </div>
 
-                        <div class="form-group">
-                            <label for="name">Name</label>
-                            <input type="text" id="name" name="username" required minlength="2" maxlength="100" autocomplete="username" placeholder="Your name">
-                            <small class="hint">You'll log in with this name, and whoever draws you will see it</small>
-                        </div>
+                            <div class="form-group">
+                                <label for="name">Name</label>
+                                <input type="text" id="name" name="username" required minlength="2" maxlength="100" autocomplete="username" autocapitalize="words" spellcheck="false" aria-describedby="name-hint name-error">
+                                <small class="hint" id="name-hint">You'll log in with this name, and whoever draws you will see it</small>
+                                <small class="field-error" id="name-error"></small>
+                            </div>
 
-                        <div class="form-group">
-                            <label for="password">Password</label>
-                            <input type="password" id="password" name="password" required minlength="12" autocomplete="new-password" placeholder="At least 12 characters">
-                        </div>
+                            <div class="form-group">
+                                <label for="password">Password</label>
+                                <input type="password" id="password" name="password" required minlength="12" autocomplete="new-password" aria-describedby="password-hint password-error">
+                                <small class="hint" id="password-hint">At least 12 characters. A short phrase works well.</small>
+                                <small class="field-error" id="password-error"></small>
+                            </div>
 
-                        <div class="form-group">
-                            <label for="password-confirm">Confirm Password</label>
-                            <input type="password" id="password-confirm" required minlength="12" autocomplete="new-password" placeholder="Enter it again">
-                        </div>
+                            <div class="form-group">
+                                <label for="password-confirm">Confirm password</label>
+                                <input type="password" id="password-confirm" required minlength="12" autocomplete="new-password" aria-describedby="password-confirm-error">
+                                <small class="field-error" id="password-confirm-error"></small>
+                                <label class="checkbox"><input type="checkbox" data-shows="password password-confirm"> Show passwords</label>
+                            </div>
 
-                        <div class="warning-box">
-                            <strong>⚠️ Save your password!</strong>
-                            <p>It cannot be reset. If you forget it after the draw, names must be drawn again for everyone.</p>
-                        </div>
+                            <div class="warning-box">
+                                <strong>Your password can't be reset</strong>
+                                <p>Save it before you register. If you forget it after the draw, names must be drawn again for everyone.</p>
+                            </div>
 
-                        <button type="submit" class="btn btn-primary">Register</button>
-                    </form>
-
-                    <div id="registration-success" class="success-screen hidden">
-                        <div class="success-icon">✓</div>
-                        <h3>Registration Successful!</h3>
-                        <div class="warning-box">
-                            <strong>⚠️ Save your password now</strong>
-                            <p>Keep it in a password manager or write it down. Nobody, including the admin, can reset it.</p>
-                        </div>
-                        <button onclick="navigateTo('view')" class="btn btn-primary">Go to My Assignment</button>
+                            <div class="error-message hidden" id="registration-error" role="alert"></div>
+                            <button type="submit" class="btn btn-primary">Register</button>
+                        </form>
                     </div>
 
-                    <div class="error-message hidden" id="registration-error" role="alert"></div>
-                    <div class="loading-spinner hidden" id="registration-loading">
-                        <div class="spinner"></div>
-                        <p>Creating your secure account...</p>
+                    <div id="registration-success" class="success-screen hidden">
+                        <h2 tabindex="-1">Your name is in the hat</h2>
+                        <p class="description">You're registered. Come back and log in once names have been drawn. The person running the draw will tell you when.</p>
+                        <div class="warning-box">
+                            <strong>Have you saved your password?</strong>
+                            <p>You need it to see who you drew. Nobody can reset it, including the admin.</p>
+                        </div>
+                        <a href="#view" class="btn btn-primary">Go to My Draw</a>
+                        <p class="name-slip" id="own-name" dir="auto"></p>
                     </div>
                 </div>
             </div>
 
-            <!-- Login / View Assignment View -->
+            <!-- Login / My Draw View -->
             <div id="view-view" class="view">
                 <div class="view-content">
-                    <h2>My Assignment</h2>
+                    <div class="signed-out-only">
+                        <h2 tabindex="-1">Log in</h2>
+                        <p class="description">Not registered yet? <a href="#register">Join the draw</a></p>
 
-                    <form id="login-form" class="card signed-out-only">
-                        <div class="form-group">
-                            <label for="login-name">Name</label>
-                            <input type="text" id="login-name" name="username" required autocomplete="username" placeholder="The name you registered with">
-                        </div>
-                        <div class="form-group">
-                            <label for="login-password">Password</label>
-                            <input type="password" id="login-password" name="password" required autocomplete="current-password" placeholder="Your password">
-                        </div>
-                        <button type="submit" class="btn btn-primary">Log In</button>
-                    </form>
-
-                    <div id="assignment-pending" class="card hidden">
-                        <p>You're registered! Names haven't been drawn for you yet. Please check back later.</p>
+                        <form id="login-form">
+                            <div class="form-group">
+                                <label for="login-name">Name</label>
+                                <input type="text" id="login-name" name="username" required autocomplete="username" autocapitalize="words" spellcheck="false" aria-describedby="login-name-hint login-name-error">
+                                <small class="hint" id="login-name-hint">The name you registered with. Capitals don't matter.</small>
+                                <small class="field-error" id="login-name-error"></small>
+                            </div>
+                            <div class="form-group">
+                                <label for="login-password">Password</label>
+                                <input type="password" id="login-password" name="password" required autocomplete="current-password" aria-describedby="login-password-error">
+                                <small class="field-error" id="login-password-error"></small>
+                                <label class="checkbox"><input type="checkbox" data-shows="login-password"> Show password</label>
+                            </div>
+                            <div class="error-message hidden" id="login-error" role="alert"></div>
+                            <button type="submit" class="btn btn-primary">Log In</button>
+                        </form>
                     </div>
 
-                    <div id="assignment-display" class="assignment-card hidden">
-                        <div class="assignment-icon">🎲</div>
-                        <h3>You are paired with:</h3>
-                        <div class="assignment-details">
-                            <p class="target-name" id="target-name"></p>
-                            <p class="assigned-date" id="assigned-date"></p>
-                        </div>
-                    </div>
+                    <div class="signed-in-only">
+                        <h2 tabindex="-1">My Draw</h2>
+                        <div class="error-message hidden" id="view-error" role="alert"></div>
 
-                    <div class="error-message hidden" id="view-error" role="alert"></div>
-                    <div class="loading-spinner hidden" id="view-loading">
-                        <div class="spinner"></div>
-                        <p>Unlocking your assignment...</p>
+                        <div aria-live="polite">
+                            <div class="loading-spinner hidden" id="view-loading">
+                                <div class="spinner"></div>
+                                <p>Checking the draw…</p>
+                            </div>
+
+                            <div id="assignment-pending" class="hidden">
+                                <p class="description">You're registered, but there's no draw for you yet. The person running it will tell you when to look.</p>
+                                <p><strong id="waiting-count"></strong></p>
+                                <div class="waiting-slips" id="waiting-slips" aria-hidden="true"></div>
+                                <button type="button" onclick="navigateTo('view')" class="btn btn-secondary">Check Again</button>
+                            </div>
+
+                            <div id="assignment-display" class="result hidden">
+                                <div class="slip folded" id="slip" aria-hidden="true">
+                                    <div class="slip-panel slip-top">
+                                        <p class="slip-inside slip-lead">You drew</p>
+                                        <p class="slip-outside">Who you drew is inside</p>
+                                    </div>
+                                    <div class="slip-panel">
+                                        <p class="slip-inside target-name" id="target-name" dir="auto"></p>
+                                    </div>
+                                    <div class="slip-panel slip-bottom">
+                                        <p class="slip-inside" id="assigned-date"></p>
+                                        <p class="slip-outside"></p>
+                                    </div>
+                                </div>
+                                <button type="button" id="slip-toggle" class="btn btn-primary">Unfold Your Slip</button>
+                                <p class="description">Only you are shown this. They probably drew someone else.</p>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -119,49 +163,49 @@
             <!-- Admin View -->
             <div id="admin-view" class="view">
                 <div class="view-content">
-                    <h2>Admin Console</h2>
+                    <h2 tabindex="-1">Admin</h2>
+                    <div class="error-message hidden" id="admin-error" role="alert"></div>
+                    <div role="status">
+                        <div class="loading-spinner hidden" id="admin-loading">
+                            <div class="spinner"></div>
+                            <p>Loading the event…</p>
+                        </div>
+                    </div>
 
-                    <div id="admin-console">
-                        <div class="card">
-                            <h3>Participants</h3>
-                            <div class="participant-stats">
-                                <span id="participant-count">0 participants registered</span>
+                    <div id="admin-console" class="hidden">
+                        <section class="card">
+                            <div class="card-heading">
+                                <h3>Draw</h3>
                                 <span id="assignment-status" class="status-badge"></span>
                             </div>
+                            <p class="description" id="draw-description"></p>
+                            <div id="assignment-result" class="success-message hidden" role="status"></div>
+                            <button type="button" onclick="generateAssignments()" id="generate-btn" class="btn btn-primary">Draw Names</button>
+                        </section>
 
+                        <section class="card">
+                            <h3>Registration</h3>
+                            <p class="description" id="registration-status"></p>
+                            <button type="button" onclick="toggleRegistration()" id="registration-toggle" class="btn btn-secondary">Close Registration</button>
+                        </section>
+
+                        <section class="card">
+                            <h3>Participants</h3>
+                            <p class="description"><span id="participant-count"></span>. If someone forgets their password, you need their ID to remove them in Firebase.</p>
                             <div class="table-container">
                                 <table id="participants-table">
                                     <thead>
                                         <tr>
-                                            <th>Name</th>
-                                            <th>Participant ID</th>
-                                            <th>Registered At</th>
+                                            <th scope="col">Name</th>
+                                            <th scope="col">Registered</th>
+                                            <th scope="col">ID</th>
                                         </tr>
                                     </thead>
                                     <tbody id="participants-tbody">
                                     </tbody>
                                 </table>
                             </div>
-                        </div>
-
-                        <div class="card">
-                            <h3>Registration</h3>
-                            <p class="description" id="registration-status"></p>
-                            <button onclick="toggleRegistration()" id="registration-toggle" class="btn btn-secondary">Close Registration</button>
-                        </div>
-
-                        <div class="card">
-                            <h3>Draw Names</h3>
-                            <p class="description">This randomly pairs everyone and encrypts each assignment so that only its owner can read it.</p>
-                            <button onclick="generateAssignments()" id="generate-btn" class="btn btn-primary">Generate Assignments</button>
-                            <div id="assignment-result" class="success-message hidden"></div>
-                        </div>
-
-                        <div class="error-message hidden" id="admin-error"></div>
-                        <div class="loading-spinner hidden" id="admin-loading">
-                            <div class="spinner"></div>
-                            <p>Generating and encrypting assignments...</p>
-                        </div>
+                        </section>
                     </div>
                 </div>
             </div>
@@ -169,32 +213,29 @@
             <!-- Participants List View -->
             <div id="participants-view" class="view">
                 <div class="view-content">
-                    <h2>Participants List</h2>
-                    <div id="participants-list-container">
-                        <div class="card">
-                            <div class="participant-stats">
-                                <span id="total-participants-count">0 participants registered</span>
-                            </div>
-
-                            <div class="table-container">
-                                <table id="participants-list-table">
-                                    <thead>
-                                        <tr>
-                                            <th>#</th>
-                                            <th>Name</th>
-                                            <th>Registered At</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="participants-list-tbody">
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                        <div class="error-message hidden" id="participants-error"></div>
+                    <h2 tabindex="-1">Participants</h2>
+                    <div class="error-message hidden" id="participants-error" role="alert"></div>
+                    <div role="status">
                         <div class="loading-spinner hidden" id="participants-loading">
                             <div class="spinner"></div>
-                            <p>Loading participants...</p>
+                            <p>Loading participants…</p>
+                        </div>
+                    </div>
+
+                    <div id="participants-list-container" class="hidden">
+                        <p class="description"><span id="total-participants-count"></span>. Names are shortened on this page.</p>
+                        <div class="table-container">
+                            <table id="participants-list-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">#</th>
+                                        <th scope="col">Name</th>
+                                        <th scope="col">Registered</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="participants-list-tbody">
+                                </tbody>
+                            </table>
                         </div>
                     </div>
                 </div>
@@ -203,16 +244,58 @@
             <!-- About View -->
             <div id="about-view" class="view">
                 <div class="view-content">
-                    <h2>How It Works</h2>
-                    <p class="description">Everyone's name goes into a hat, and each person draws someone else. You only see who you got.</p>
+                    <h2 tabindex="-1">How it works</h2>
+                    <p class="description">Everyone's name goes into a hat, and each person draws someone else. You only see who you drew.</p>
 
-                    <img src="img/how-it-works.svg" class="about-image" width="500" height="620" alt="Example with five people. Ana, Ben, Cleo, Dan and Eli register, and their names are shuffled in a hat. Ana gets Dan, Ben gets Ana, Cleo gets Eli, Dan gets Cleo and Eli gets Ben.">
+                    <svg class="about-image" viewBox="0 0 500 500" role="img" aria-label="Example with five people. Ana, Ben, Cleo, Dan and Eli register, and their names are shuffled in a hat. Ana gets Dan, Ben gets Ana, Cleo gets Eli, Dan gets Cleo and Eli gets Ben.">
+                      <defs>
+                        <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                          <path d="M0 0 10 5 0 10z" fill="#8d7085"/>
+                        </marker>
+                      </defs>
+                      <text x="250" y="24" font-size="20" font-weight="700">1. Five people register</text>
+                      <g transform="translate(60 66) rotate(-4)"><rect x="-38" y="-20" width="76" height="40" fill="#9ad0f5"/><text class="slip-name" y="8">Ana</text></g>
+                      <g transform="translate(155 66) rotate(3)"><rect x="-38" y="-20" width="76" height="40" fill="#9fe0bd"/><text class="slip-name" y="8">Ben</text></g>
+                      <g transform="translate(250 66) rotate(-2)"><rect x="-38" y="-20" width="76" height="40" fill="#ffe27a"/><text class="slip-name" y="8">Cleo</text></g>
+                      <g transform="translate(345 66) rotate(5)"><rect x="-38" y="-20" width="76" height="40" fill="#ffa58f"/><text class="slip-name" y="8">Dan</text></g>
+                      <g transform="translate(440 66) rotate(-3)"><rect x="-38" y="-20" width="76" height="40" fill="#d3b5f5"/><text class="slip-name" y="8">Eli</text></g>
+                      <g stroke="#8d7085" stroke-width="2.5" fill="none" marker-end="url(#arrow)">
+                        <path d="M60 98 L202 146"/>
+                        <path d="M155 98 L226 146"/>
+                        <path d="M250 98 L250 146"/>
+                        <path d="M345 98 L274 146"/>
+                        <path d="M440 98 L298 146"/>
+                      </g>
+                      <!-- Upside-down hat -->
+                      <ellipse cx="250" cy="170" rx="104" ry="15" fill="#64304f"/>
+                      <ellipse cx="250" cy="169" rx="72" ry="9" fill="#1c0916"/>
+                      <path d="M178 170A72 9 0 0 0 322 170V244A72 9 0 0 1 178 244z" fill="#3b1730"/>
+                      <path d="M178 176A72 9 0 0 0 322 176V196A72 9 0 0 1 178 196z" fill="#e2492f"/>
+                      <path d="M146 170A104 15 0 0 0 354 170H322A72 9 0 0 1 178 170z" fill="#64304f"/>
+                      <text x="250" y="288" font-size="20" font-weight="700">2. The names are shuffled</text>
+                      <text x="250" y="346" font-size="20" font-weight="700">3. Everyone draws one other person</text>
+                      <text x="60" y="382" font-size="18">Ana</text>
+                      <path d="M60 392 V416" stroke="#8d7085" stroke-width="2.5" marker-end="url(#arrow)"/>
+                      <g transform="translate(60 448) rotate(4)"><rect x="-38" y="-20" width="76" height="40" fill="#ffa58f"/><text class="slip-name" y="8">Dan</text></g>
+                      <text x="155" y="382" font-size="18">Ben</text>
+                      <path d="M155 392 V416" stroke="#8d7085" stroke-width="2.5" marker-end="url(#arrow)"/>
+                      <g transform="translate(155 448) rotate(-3)"><rect x="-38" y="-20" width="76" height="40" fill="#9ad0f5"/><text class="slip-name" y="8">Ana</text></g>
+                      <text x="250" y="382" font-size="18">Cleo</text>
+                      <path d="M250 392 V416" stroke="#8d7085" stroke-width="2.5" marker-end="url(#arrow)"/>
+                      <g transform="translate(250 448) rotate(2)"><rect x="-38" y="-20" width="76" height="40" fill="#d3b5f5"/><text class="slip-name" y="8">Eli</text></g>
+                      <text x="345" y="382" font-size="18">Dan</text>
+                      <path d="M345 392 V416" stroke="#8d7085" stroke-width="2.5" marker-end="url(#arrow)"/>
+                      <g transform="translate(345 448) rotate(-5)"><rect x="-38" y="-20" width="76" height="40" fill="#ffe27a"/><text class="slip-name" y="8">Cleo</text></g>
+                      <text x="440" y="382" font-size="18">Eli</text>
+                      <path d="M440 392 V416" stroke="#8d7085" stroke-width="2.5" marker-end="url(#arrow)"/>
+                      <g transform="translate(440 448) rotate(3)"><rect x="-38" y="-20" width="76" height="40" fill="#9fe0bd"/><text class="slip-name" y="8">Ben</text></g>
+                    </svg>
 
                     <ul class="about-list">
-                        <li><strong>Register</strong> with the code from your admin, your name and a password.</li>
-                        <li><strong>Wait for the draw.</strong> The admin starts it once everyone has joined. Nobody can get themselves.</li>
-                        <li><strong>Log in</strong> to see who you got.</li>
-                        <li><strong>It stays secret.</strong> Your match is encrypted, and the admin isn't shown who anyone got.</li>
+                        <li><strong>Register</strong> with the code you were sent, your name and a password.</li>
+                        <li><strong>Wait for the draw.</strong> The admin, who runs the event, draws once everyone has joined. Nobody can draw themselves.</li>
+                        <li><strong>Log in</strong> to see who you drew.</li>
+                        <li><strong>It stays secret.</strong> Who you drew is encrypted, and the admin isn't shown who anyone drew.</li>
                         <li><strong>Keep your password safe.</strong> It can't be reset. If someone forgets theirs after the draw, names are drawn again for everyone.</li>
                     </ul>
                 </div>
@@ -220,7 +303,27 @@
         </main>
 
         <footer>
-            <p>Names from a Hat &copy; 2026 | All assignments are end-to-end encrypted</p>
+            <svg class="hat-back" viewBox="0 0 900 150" aria-hidden="true">
+                <ellipse cx="450" cy="50" rx="448" ry="44" fill="#64304f"/>
+                <ellipse cx="450" cy="50" rx="372" ry="26" fill="#1c0916"/>
+                <path d="M87 80 72 -34 142 -46 159 80z" fill="#9ad0f5"/>
+                <path d="M109 80 122 -8 196 2 188 80z" fill="#ffa58f"/>
+                <path d="M739 80 762 -52 832 -40 811 80z" fill="#9fe0bd"/>
+                <path d="M719 80 704 -4 776 -14 793 80z" fill="#d3b5f5"/>
+            </svg>
+            <svg class="hat-front" viewBox="0 0 900 150" aria-hidden="true">
+                <defs>
+                    <linearGradient id="felt" gradientUnits="userSpaceOnUse" x1="78" x2="822" y1="0" y2="0">
+                        <stop offset="0" stop-color="#3b1730"/>
+                        <stop offset=".3" stop-color="#522544"/>
+                        <stop offset="1" stop-color="#3b1730"/>
+                    </linearGradient>
+                </defs>
+                <path d="M78 50A372 26 0 0 0 822 50V108H78z" fill="url(#felt)"/>
+                <path d="M78 62A372 26 0 0 0 822 62V102A372 26 0 0 1 78 102z" fill="#e2492f"/>
+                <path d="M2 50A448 44 0 0 0 898 50H822A372 26 0 0 1 78 50z" fill="#64304f"/>
+            </svg>
+            <div class="hat-crown"><p>Who you drew is encrypted with your password.</p></div>
         </footer>
     </div>
 
