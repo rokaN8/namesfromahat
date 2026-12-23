@@ -19,11 +19,11 @@ const Session = (function() {
 (function() {
     'use strict';
 
-    const VIEWS = ['register', 'view', 'participants', 'admin'];
+    const VIEWS = ['register', 'view', 'participants', 'admin', 'about'];
 
     /**
      * Navigate to a specific view
-     * @param {string} viewName - Name of view (register, view, participants, admin)
+     * @param {string} viewName - Name of view (register, view, participants, admin, about)
      */
     window.navigateTo = function(viewName) {
         if (window.location.hash === '#' + viewName) {

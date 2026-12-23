@@ -17,6 +17,7 @@
                 <button onclick="navigateTo('view')" class="nav-btn">My Assignment</button>
                 <button onclick="navigateTo('participants')" class="nav-btn signed-in-only">Participants List</button>
                 <button onclick="navigateTo('admin')" class="nav-btn admin-only">Admin</button>
+                <button onclick="navigateTo('about')" class="nav-btn">About</button>
                 <button onclick="signOut()" class="nav-btn signed-in-only">Sign Out</button>
             </nav>
         </header>
@@ -37,7 +38,7 @@
 
                         <div class="form-group">
                             <label for="name">Name</label>
-                            <input type="text" id="name" name="username" required minlength="2" maxlength="100" autocomplete="username" placeholder="Your full name">
+                            <input type="text" id="name" name="username" required minlength="2" maxlength="100" autocomplete="username" placeholder="Your name">
                             <small class="hint">You'll log in with this name, and others will see it</small>
                         </div>
 
@@ -196,6 +197,24 @@
                             <p>Loading participants...</p>
                         </div>
                     </div>
+                </div>
+            </div>
+
+            <!-- About View -->
+            <div id="about-view" class="view">
+                <div class="view-content">
+                    <h2>How It Works</h2>
+                    <p class="description">Everyone's name goes into a hat, and each person draws someone else. You only see who you got.</p>
+
+                    <img src="img/how-it-works.svg" class="about-image" width="500" height="620" alt="Example with five people. Ana, Ben, Cleo, Dan and Eli register, and their names are shuffled in a hat. Ana gets Dan, Ben gets Ana, Cleo gets Eli, Dan gets Cleo and Eli gets Ben.">
+
+                    <ul class="about-list">
+                        <li><strong>Register</strong> with the code from your admin, your name and a password.</li>
+                        <li><strong>Wait for the draw.</strong> The admin starts it once everyone has joined. Nobody can get themselves.</li>
+                        <li><strong>Log in</strong> to see who you got.</li>
+                        <li><strong>It stays secret.</strong> Your match is encrypted, and the admin isn't shown who anyone got.</li>
+                        <li><strong>Keep your password safe.</strong> It can't be reset. If someone forgets theirs after the draw, names are drawn again for everyone.</li>
+                    </ul>
                 </div>
             </div>
         </main>

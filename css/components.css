@@ -162,6 +162,23 @@ body:not(.is-admin) .admin-only {
     color: var(--text-secondary);
 }
 
+/* About */
+.about-image {
+    display: block;
+    width: 100%;
+    max-width: 500px;
+    height: auto;
+    margin: 0 auto 30px;
+}
+
+.about-list {
+    padding-left: 20px;
+}
+
+.about-list li {
+    margin-bottom: 10px;
+}
+
 /* Assignment Card */
 .assignment-card {
     background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
