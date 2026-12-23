@@ -1,97 +1,77 @@
 // Main Application Module
-// Handles routing, initialization, and state management
+// Handles routing, initialization and the logged-in session
+
+// The session lives in memory only. Refreshing the page logs the user out.
+const Session = (function() {
+    'use strict';
+
+    let current = null; // { uid, privateKey, isAdmin }
+
+    function start(session) {
+        current = session;
+        document.body.classList.add('signed-in');
+        document.body.classList.toggle('is-admin', session.isAdmin);
+    }
+
+    return { start, get: () => current };
+})();
 
 (function() {
     'use strict';
 
+    const VIEWS = ['register', 'view', 'participants', 'admin'];
+
     /**
      * Navigate to a specific view
-     * @param {string} viewName - Name of view (register, view, admin)
+     * @param {string} viewName - Name of view (register, view, participants, admin)
      */
     window.navigateTo = function(viewName) {
-        // Hide all views
-        const views = document.querySelectorAll('.view');
-        views.forEach(view => {
-            view.classList.remove('active');
-        });
-
-        // Show requested view
-        const targetView = document.getElementById(`${viewName}-view`);
-        if (targetView) {
-            targetView.classList.add('active');
-            window.location.hash = viewName;
+        if (window.location.hash === '#' + viewName) {
+            showCurrentView();
+        } else {
+            window.location.hash = viewName; // triggers showCurrentView
         }
     };
 
-    /**
-     * Handle hash change (browser back/forward)
-     */
-    function handleHashChange() {
-        const hash = window.location.hash.slice(1);
-        const validViews = ['register', 'view', 'admin', 'participants'];
+    window.signOut = async function() {
+        await FirebaseModule.signOut();
+        // Reloading clears the key and anything decrypted from memory
+        window.history.replaceState(null, '', '#view');
+        window.location.reload();
+    };
 
-        if (validViews.includes(hash)) {
-            navigateTo(hash);
-        } else {
-            navigateTo('register'); // Default view
+    function showCurrentView() {
+        const hash = window.location.hash.slice(1);
+        const session = Session.get();
+        let viewName = VIEWS.includes(hash) ? hash : 'register';
+
+        // Convenience only: firestore.rules is what protects the data
+        if ((viewName === 'participants' && !session) || (viewName === 'admin' && !session?.isAdmin)) {
+            viewName = 'view';
         }
+
+        document.querySelectorAll('.view').forEach(view => {
+            view.classList.toggle('active', view.id === `${viewName}-view`);
+        });
+        window.dispatchEvent(new CustomEvent('viewshown', { detail: viewName }));
     }
 
-    /**
-     * Check browser compatibility
-     */
-    function checkBrowserCompatibility() {
-        // Check Web Crypto API
+    function initializeApp() {
         try {
             CryptoModule.checkCryptoSupport();
-        } catch (error) {
-            alert('⚠️ Your browser does not support the required cryptography features.\n\n' +
-                  'Please use a modern browser (Chrome, Firefox, Safari, Edge) and ensure you are using HTTPS.\n\n' +
-                  'Note: This will work on http://localhost for development.');
-            console.error('Browser compatibility check failed:', error);
-        }
-
-        // Check if Firebase is loaded
-        if (typeof firebase === 'undefined') {
-            alert('⚠️ Firebase SDK failed to load.\n\n' +
-                  'Please check your internet connection and try again.');
-            console.error('Firebase SDK not loaded');
-        }
-    }
-
-    /**
-     * Initialize the application
-     */
-    function initializeApp() {
-        console.log('Initializing Secret Santa application...');
-
-        // Check browser compatibility
-        checkBrowserCompatibility();
-
-        // Initialize Firebase
-        try {
+            if (typeof firebase === 'undefined') {
+                throw new Error('Firebase failed to load. Please check your internet connection.');
+            }
             FirebaseModule.initialize();
         } catch (error) {
-            console.error('Firebase initialization error:', error);
-            alert('⚠️ Failed to initialize the application.\n\n' +
-                  'Please ensure firebase-config.js is properly configured.\n\n' +
-                  'Error: ' + error.message);
+            console.error('Initialization failed:', error);
+            alert('⚠️ Failed to start the application.\n\n' + error.message);
             return;
         }
 
-        // Set up hash change listener
-        window.addEventListener('hashchange', handleHashChange);
-
-        // Handle initial hash
-        handleHashChange();
-
-        console.log('Application initialized successfully');
+        window.addEventListener('hashchange', showCurrentView);
+        showCurrentView();
     }
 
-    // Initialize when DOM is ready
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initializeApp);
-    } else {
-        initializeApp();
-    }
+    document.addEventListener('DOMContentLoaded', initializeApp);
 })();

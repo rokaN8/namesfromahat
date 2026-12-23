@@ -149,59 +149,17 @@
     margin: 0;
 }
 
-/* Key Display */
-.key-display {
-    margin: 20px 0;
+/* Login State */
+body:not(.signed-in) .signed-in-only,
+body.signed-in .signed-out-only,
+body:not(.is-admin) .admin-only {
+    display: none;
 }
 
-.key-display label {
+.hint {
     display: block;
-    font-weight: 600;
-    margin-bottom: 10px;
-    text-align: left;
-}
-
-.key-display textarea {
-    width: 100%;
-    height: 150px;
-    padding: 15px;
-    border: 2px solid var(--border-color);
-    border-radius: 6px;
-    font-family: 'Courier New', monospace;
-    font-size: 0.75rem;
-    resize: vertical;
-    margin-bottom: 15px;
-    background: var(--background);
-    color: var(--text-primary);
-}
-
-.key-display button {
-    margin: 5px;
-}
-
-/* Divider */
-.divider {
-    text-align: center;
-    margin: 20px 0;
-    position: relative;
-}
-
-.divider::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 50%;
-    width: 100%;
-    height: 1px;
-    background: var(--border-color);
-}
-
-.divider span {
-    background: var(--card-bg);
-    padding: 0 15px;
-    position: relative;
+    margin-top: 5px;
     color: var(--text-secondary);
-    font-weight: 600;
 }
 
 /* Assignment Card */
@@ -356,12 +314,6 @@ table tbody tr:hover {
         margin-top: 10px;
         display: block;
         width: 100%;
-    }
-
-    .key-display button {
-        display: block;
-        width: 100%;
-        margin: 5px 0;
     }
 
     .participant-stats {

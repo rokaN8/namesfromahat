@@ -1,267 +1,126 @@
 // Admin Module
-// Handles admin authentication and assignment generation
+// Runs the draw. Pairings are encrypted before saving and never shown or logged.
+// Admin rights come from admins/{uid} in Firestore (enforced by firestore.rules).
 
 (function() {
     'use strict';
 
-    let isAuthenticated = false;
+    let settings = null;
 
-    /**
-     * Handle admin login
-     */
-    window.adminLogin = async function() {
-        const passwordInput = document.getElementById('admin-password');
-        const password = passwordInput.value;
-
-        // Hide previous errors
-        Utils.hideError('admin-login-error');
-
-        // Check if rate limited
-        if (Utils.isRateLimited()) {
-            const minutes = Utils.getRemainingLockoutMinutes();
-            Utils.showError('admin-login-error',
-                `Too many failed attempts. Please try again in ${minutes} minute(s).`);
-            return;
-        }
-
-        // Validate password input
-        if (!password) {
-            Utils.showError('admin-login-error', 'Please enter the admin password');
-            return;
-        }
-
+    async function loadConsole() {
+        Utils.hideError('admin-error');
         try {
-            // Hash the password
-            const hashedPassword = await CryptoModule.hashPassword(password);
+            const [participants, currentSettings] = await Promise.all([
+                FirebaseModule.getAllParticipants(),
+                FirebaseModule.getSettings()
+            ]);
+            settings = currentSettings;
 
-            // Get config from Firestore
-            const config = await FirebaseModule.getConfig();
+            document.getElementById('participant-count').textContent =
+                `${participants.length} participant(s) registered`;
 
-            // Check if admin password is configured
-            if (!config.adminPasswordHash) {
-                Utils.showError('admin-login-error',
-                    'Admin password not configured. Please set up the admin password in Firestore first. See README for instructions.');
-                return;
-            }
+            const status = document.getElementById('assignment-status');
+            status.textContent = settings.assignmentsGenerated ? 'Assignments Generated' : 'Not Generated';
+            status.className = 'status-badge ' + (settings.assignmentsGenerated ? 'completed' : 'pending');
 
-            // Verify password
-            if (hashedPassword === config.adminPasswordHash) {
-                // Success - reset rate limit
-                Utils.resetRateLimit();
-                isAuthenticated = true;
+            document.getElementById('generate-btn').textContent =
+                settings.assignmentsGenerated ? 'Redraw Everyone' : 'Generate Assignments';
+            document.getElementById('registration-status').textContent =
+                settings.registrationOpen ? 'Registration is open.' : 'Registration is closed.';
+            document.getElementById('registration-toggle').textContent =
+                settings.registrationOpen ? 'Close Registration' : 'Open Registration';
 
-                // Clear password input
-                passwordInput.value = '';
-
-                // Hide login form, show admin console
-                document.getElementById('admin-login').style.display = 'none';
-                document.getElementById('admin-console').classList.remove('hidden');
-
-                // Load participants
-                await loadParticipants();
-
-            } else {
-                // Failed attempt
-                const result = Utils.recordFailedAttempt();
-
-                if (result.locked) {
-                    Utils.showError('admin-login-error',
-                        `Incorrect password. Too many failed attempts. Locked out for ${result.lockoutMinutes} minutes.`);
-                } else {
-                    Utils.showError('admin-login-error',
-                        `Incorrect password. ${result.remainingAttempts} attempt(s) remaining before lockout.`);
-                }
-            }
-
+            document.getElementById('participants-tbody').innerHTML = participants.map(p => `
+                <tr>
+                    <td>${Utils.sanitizeHTML(p.name)}</td>
+                    <td>${Utils.sanitizeHTML(p.id)}</td>
+                    <td>${Utils.formatDate(p.registeredAt)}</td>
+                </tr>`).join('');
         } catch (error) {
-            console.error('Admin login failed:', error);
-            Utils.showError('admin-login-error', 'Login failed: ' + error.message);
-        }
-    };
-
-    /**
-     * Load and display participants
-     */
-    async function loadParticipants() {
-        try {
-            // Fetch participants
-            const participants = await FirebaseModule.getAllParticipants();
-
-            // Update participant count
-            const countElement = document.getElementById('participant-count');
-            countElement.textContent = `${participants.length} participant(s) registered`;
-
-            // Check if assignments have been generated
-            const assignmentsExist = await FirebaseModule.checkAssignmentsExist();
-            const statusElement = document.getElementById('assignment-status');
-
-            if (assignmentsExist) {
-                statusElement.textContent = 'Assignments Generated';
-                statusElement.className = 'status-badge completed';
-
-                // Disable generate button
-                const generateBtn = document.getElementById('generate-btn');
-                generateBtn.disabled = true;
-                generateBtn.textContent = 'Assignments Already Generated';
-            } else {
-                statusElement.textContent = 'Not Generated';
-                statusElement.className = 'status-badge pending';
-            }
-
-            // Populate table
-            const tbody = document.getElementById('participants-tbody');
-            tbody.innerHTML = '';
-
-            if (participants.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="3" style="text-align: center;">No participants yet</td></tr>';
-                return;
-            }
-
-            participants.forEach(participant => {
-                const row = document.createElement('tr');
-                row.innerHTML = `
-                    <td>${Utils.sanitizeHTML(participant.name)}</td>
-                    <td>${participant.id.substring(0, 8)}</td>
-                    <td>${Utils.formatDate(participant.registeredAt)}</td>
-                `;
-                tbody.appendChild(row);
-            });
-
-        } catch (error) {
-            console.error('Failed to load participants:', error);
-            Utils.showError('admin-error', 'Failed to load participants: ' + error.message);
+            console.error('Failed to load admin console:', error);
+            Utils.showError('admin-error', 'Failed to load: ' + error.message);
         }
     }
 
-    /**
-     * Generate Secret Santa assignments
-     */
-    window.generateAssignments = async function() {
-        Utils.hideError('admin-error');
-
-        // Confirm action
-        if (!Utils.confirm('Are you sure you want to generate random pairings?\n\nThis cannot be undone!')) {
-            return;
-        }
-
+    window.toggleRegistration = async function() {
+        if (!settings) return;
         try {
-            // Show loading
-            Utils.showLoading('admin-loading');
-
-            // Fetch all participants
-            const participants = await FirebaseModule.getAllParticipants();
-
-            // Validate minimum participants
-            if (participants.length < 3) {
-                Utils.hideLoading('admin-loading');
-                Utils.showError('admin-error', 'Need at least 3 participants to generate assignments');
-                return;
-            }
-
-            // Generate assignments
-            console.log(`Generating random pairings for ${participants.length} participants...`);
-            const assignments = generateSecretSantaAssignments(participants);
-
-            // Encrypt and store assignments
-            console.log('Encrypting and storing assignments...');
-            for (const assignment of assignments) {
-                const giver = participants.find(p => p.id === assignment.giverId);
-                const receiver = assignment.receiver;
-
-                // Create assignment data
-                const assignmentData = {
-                    targetName: receiver.name,
-                    targetId: receiver.id,
-                    assignedAt: new Date().toISOString()
-                };
-
-                // Encrypt with giver's public key
-                const encryptedData = await CryptoModule.encryptAssignment(
-                    giver.publicKey,
-                    assignmentData
-                );
-
-                // Store in Firestore
-                await FirebaseModule.createAssignment(giver.id, encryptedData);
-            }
-
-            // Hide loading
-            Utils.hideLoading('admin-loading');
-
-            // Show success message
-            const resultElement = document.getElementById('assignment-result');
-            resultElement.textContent = `✓ Success! ${participants.length} random pairings have been generated and encrypted.`;
-            resultElement.classList.remove('hidden');
-
-            // Disable generate button
-            const generateBtn = document.getElementById('generate-btn');
-            generateBtn.disabled = true;
-            generateBtn.textContent = 'Assignments Already Generated';
-
-            // Update status badge
-            const statusElement = document.getElementById('assignment-status');
-            statusElement.textContent = 'Assignments Generated';
-            statusElement.className = 'status-badge completed';
-
+            await FirebaseModule.setRegistrationOpen(!settings.registrationOpen);
+            await loadConsole();
         } catch (error) {
-            console.error('Assignment generation failed:', error);
-            Utils.hideLoading('admin-loading');
-            Utils.showError('admin-error', 'Failed to generate assignments: ' + error.message);
+            console.error('Failed to update registration:', error);
+            Utils.showError('admin-error', 'Failed to update registration: ' + error.message);
         }
     };
 
+    window.generateAssignments = async function() {
+        if (!settings) return;
+        const question = settings.assignmentsGenerated
+            ? 'Redraw everyone?\n\nEVERY existing pairing will be replaced, even if people have already bought gifts. Everyone will need to log in again to see their new match.'
+            : 'Generate the pairings now?\n\nThis also closes registration.';
+        if (!Utils.confirm(question)) return;
+
+        const button = document.getElementById('generate-btn');
+        const result = document.getElementById('assignment-result');
+        let errorMessage = null;
+        button.disabled = true;
+        result.classList.add('hidden');
+        Utils.showLoading('admin-loading');
+        try {
+            // Close registration first so nobody can join after the list is read
+            await FirebaseModule.setRegistrationOpen(false);
+            const participants = await FirebaseModule.getAllParticipants();
+            if (participants.length < 3) {
+                await FirebaseModule.setRegistrationOpen(true);
+                throw new Error('Need at least 3 participants. Registration has been reopened.');
+            }
+
+            const encrypted = await Promise.all(
+                generateSecretSantaAssignments(participants).map(async ({ giver, receiver }) => ({
+                    giverId: giver.id,
+                    encryptedAssignment: await CryptoModule.encryptAssignment(
+                        giver.publicKey, { targetId: receiver.id })
+                }))
+            );
+            await FirebaseModule.saveDraw(encrypted);
+
+            result.textContent = `✓ Success! ${participants.length} random pairings have been generated and encrypted.`;
+            result.classList.remove('hidden');
+        } catch (error) {
+            console.error('Assignment generation failed:', error);
+            errorMessage = 'Failed to generate assignments: ' + error.message;
+        } finally {
+            button.disabled = false;
+            Utils.hideLoading('admin-loading');
+        }
+
+        await loadConsole();
+        if (errorMessage) Utils.showError('admin-error', errorMessage);
+    };
+
     /**
-     * Generate random pairings using derangement algorithm
+     * Shuffle until nobody has themselves (about 3 tries on average)
      * @param {Array} participants - Array of participant objects
-     * @returns {Array} - Array of pairings { giverId, receiver }
+     * @returns {Array} - Array of pairings { giver, receiver }
      */
     function generateSecretSantaAssignments(participants) {
-        const maxAttempts = 100;
-        let attempts = 0;
-        let isValid = false;
-        let receivers;
-
-        const givers = [...participants];
-
-        while (!isValid && attempts < maxAttempts) {
-            // Create a copy of participants for receivers
-            receivers = [...participants];
+        for (let attempt = 0; attempt < 100; attempt++) {
+            const receivers = [...participants];
 
             // Fisher-Yates shuffle
             for (let i = receivers.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
+                const j = CryptoModule.randomInt(i + 1);
                 [receivers[i], receivers[j]] = [receivers[j], receivers[i]];
             }
 
-            // Check for valid derangement (no self-assignments)
-            isValid = givers.every((giver, index) => giver.id !== receivers[index].id);
-
-            attempts++;
+            if (participants.every((giver, i) => giver.id !== receivers[i].id)) {
+                return participants.map((giver, i) => ({ giver, receiver: receivers[i] }));
+            }
         }
-
-        if (!isValid) {
-            throw new Error('Failed to generate valid assignments after maximum attempts. This is very rare!');
-        }
-
-        console.log(`Valid assignment found after ${attempts} attempt(s)`);
-
-        // Create assignment array
-        return givers.map((giver, index) => ({
-            giverId: giver.id,
-            receiver: receivers[index]
-        }));
+        throw new Error('Could not find a valid draw. Please try again.');
     }
 
-    // Set up event listeners when DOM is ready
-    document.addEventListener('DOMContentLoaded', function() {
-        // Add enter key support for password
-        const passwordInput = document.getElementById('admin-password');
-        if (passwordInput) {
-            passwordInput.addEventListener('keypress', function(event) {
-                if (event.key === 'Enter') {
-                    adminLogin();
-                }
-            });
-        }
+    window.addEventListener('viewshown', event => {
+        if (event.detail === 'admin') loadConsole();
     });
 })();

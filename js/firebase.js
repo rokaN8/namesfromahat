@@ -1,303 +1,219 @@
-// Firebase/Firestore Module
-// Handles all backend operations with Firestore
+// Firebase Module
+// Handles accounts (Firebase Auth) and storage (Firestore).
+// Access control is enforced by firestore.rules, not by this code.
 
 const FirebaseModule = (function() {
     'use strict';
 
     let db = null;
+    let auth = null;
+    let persistenceReady = null;
 
-    /**
-     * Initialize Firebase and Firestore
-     */
     function initialize() {
-        try {
-            // Check if firebaseConfig is defined
-            if (typeof firebaseConfig === 'undefined') {
-                throw new Error('Firebase configuration not found. Please create firebase-config.js');
-            }
-
-            // Initialize Firebase
-            firebase.initializeApp(firebaseConfig);
-
-            // Initialize Firestore
-            db = firebase.firestore();
-
-            console.log('Firebase initialized successfully');
-        } catch (error) {
-            console.error('Firebase initialization failed:', error);
-            throw new Error('Failed to initialize Firebase: ' + error.message);
+        if (typeof firebaseConfig === 'undefined') {
+            throw new Error('Firebase configuration not found. Please create firebase-config.js');
         }
+
+        firebase.initializeApp(firebaseConfig);
+        auth = firebase.auth();
+        db = firebase.firestore();
+
+        // Local testing only: http://localhost:8000/?emulator
+        const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+        if (isLocal && new URLSearchParams(window.location.search).has('emulator')) {
+            auth.useEmulator('http://127.0.0.1:9099');
+            db.useEmulator('127.0.0.1', 8080);
+        }
+
+        // The decryption key only lives in memory, so the login does too
+        persistenceReady = auth.setPersistence(firebase.auth.Auth.Persistence.NONE);
+    }
+
+    function deriveCredentials(name, password) {
+        return CryptoModule.deriveCredentials(name, password, firebaseConfig.projectId);
+    }
+
+    // Firebase requires an email-shaped ID. This one is generated and never receives mail.
+    function toEmail(loginId) {
+        return `${loginId}@${firebaseConfig.authDomain}`;
+    }
+
+    function friendlyError(error) {
+        const messages = {
+            'auth/invalid-credential': 'Wrong name or password.',
+            'auth/invalid-login-credentials': 'Wrong name or password.',
+            'auth/user-not-found': 'Wrong name or password.',
+            'auth/wrong-password': 'Wrong name or password.',
+            'auth/too-many-requests': 'Too many attempts. Please wait a few minutes and try again.',
+            'auth/network-request-failed': 'Could not connect. Please check your internet connection.',
+            'auth/operation-not-allowed': 'Email/Password sign-in is not enabled in Firebase. Please contact the admin.'
+        };
+        return messages[error.code] ? new Error(messages[error.code]) : error;
     }
 
     /**
-     * Create a new participant
-     * @param {string} name - Participant name
-     * @param {Object} publicKey - Public key in JWK format
-     * @returns {Promise<string>} - Document ID
+     * Create an account and save the registration
+     * @returns {Promise<{uid: string, privateKey: CryptoKey, isAdmin: boolean}>}
      */
-    async function createParticipant(name, publicKey) {
-        try {
-            const participantData = {
-                name: name,
-                publicKey: publicKey,
-                registeredAt: new Date().toISOString(),
-                hasAssignment: false
-            };
+    async function register(name, password, registrationCode) {
+        const credentials = await deriveCredentials(name, password);
+        const email = toEmail(credentials.loginId);
+        await persistenceReady;
 
-            const docRef = await db.collection('participants').add(participantData);
-            console.log('Participant created with ID:', docRef.id);
-            return docRef.id;
+        let user;
+        try {
+            user = (await auth.createUserWithEmailAndPassword(email, credentials.loginSecret)).user;
         } catch (error) {
-            console.error('Failed to create participant:', error);
-            throw new Error('Failed to save registration: ' + error.message);
+            if (error.code !== 'auth/email-already-in-use') throw friendlyError(error);
+            user = await resumeRegistration(email, credentials.loginSecret);
         }
+
+        const keyPair = await CryptoModule.generateKeyPair();
+        const wrapped = await CryptoModule.wrapPrivateKey(keyPair.privateKey, credentials.encryptionKey);
+
+        const batch = db.batch();
+        batch.set(db.collection('keys').doc(user.uid), { ...wrapped, registrationCode });
+        batch.set(db.collection('participants').doc(user.uid), {
+            name,
+            publicKey: keyPair.publicKey,
+            registeredAt: new Date().toISOString()
+        });
+
+        try {
+            await batch.commit();
+        } catch (error) {
+            if (error.code === 'permission-denied') {
+                // Nothing was saved, so free the name for another attempt
+                await user.delete();
+                throw new Error('The registration code is wrong, or registration is closed.');
+            }
+            await auth.signOut();
+            throw error;
+        }
+
+        return openSession(user.uid, credentials.encryptionKey);
     }
 
     /**
-     * Get all participants
+     * The name exists. Continue only if it's this person's own unfinished registration.
+     */
+    async function resumeRegistration(email, loginSecret) {
+        const taken = new Error('That name is already registered. If it\'s you, log in instead. Otherwise, add a surname or initial.');
+        let user;
+        try {
+            user = (await auth.signInWithEmailAndPassword(email, loginSecret)).user;
+        } catch (error) {
+            const friendly = friendlyError(error);
+            throw friendly.message === 'Wrong name or password.' ? taken : friendly;
+        }
+
+        if ((await db.collection('keys').doc(user.uid).get()).exists) {
+            await auth.signOut();
+            throw taken;
+        }
+        return user;
+    }
+
+    /**
+     * Log in with name and password
+     * @returns {Promise<{uid: string, privateKey: CryptoKey, isAdmin: boolean}>}
+     */
+    async function signIn(name, password) {
+        const credentials = await deriveCredentials(name, password);
+        await persistenceReady;
+        let user;
+        try {
+            user = (await auth.signInWithEmailAndPassword(
+                toEmail(credentials.loginId), credentials.loginSecret)).user;
+        } catch (error) {
+            throw friendlyError(error);
+        }
+
+        try {
+            return await openSession(user.uid, credentials.encryptionKey);
+        } catch (error) {
+            await auth.signOut();
+            throw error;
+        }
+    }
+
+    async function openSession(uid, encryptionKey) {
+        const [keyDoc, adminDoc] = await Promise.all([
+            db.collection('keys').doc(uid).get(),
+            db.collection('admins').doc(uid).get()
+        ]);
+        if (!keyDoc.exists) {
+            throw new Error('Your registration was not completed. Please register again with the same name and password.');
+        }
+        return {
+            uid,
+            privateKey: await CryptoModule.unwrapPrivateKey(keyDoc.data(), encryptionKey),
+            isAdmin: adminDoc.exists
+        };
+    }
+
+    function signOut() {
+        return auth.signOut();
+    }
+
+    /**
+     * Get all participants, always from the server so a draw never uses stale data
      * @returns {Promise<Array>} - Array of participant objects
      */
     async function getAllParticipants() {
-        try {
-            const snapshot = await db.collection('participants').get();
-            const participants = [];
-
-            snapshot.forEach(doc => {
-                participants.push({
-                    id: doc.id,
-                    ...doc.data()
-                });
-            });
-
-            return participants;
-        } catch (error) {
-            console.error('Failed to fetch participants:', error);
-            throw new Error('Failed to load participants: ' + error.message);
-        }
+        const snapshot = await db.collection('participants').get({ source: 'server' });
+        return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
     }
 
     /**
-     * Get a participant by email (deprecated - no longer used)
-     * @param {string} email - Participant email
-     * @returns {Promise<Object|null>} - Participant object or null
+     * Get the logged-in user's own assignment (the rules block everyone else's)
+     * @returns {Promise<Object|null>}
      */
-    async function getParticipantByEmail(email) {
-        try {
-            const snapshot = await db.collection('participants')
-                .where('email', '==', email)
-                .get();
+    async function getAssignment(uid) {
+        const doc = await db.collection('assignments').doc(uid).get({ source: 'server' });
+        return doc.exists ? doc.data() : null;
+    }
 
-            if (snapshot.empty) {
-                return null;
-            }
-
-            const doc = snapshot.docs[0];
-            return {
-                id: doc.id,
-                ...doc.data()
-            };
-        } catch (error) {
-            console.error('Failed to find participant:', error);
-            throw new Error('Failed to find participant: ' + error.message);
+    async function getSettings() {
+        const doc = await db.collection('config').doc('settings').get({ source: 'server' });
+        if (!doc.exists) {
+            throw new Error('config/settings is missing in Firestore. See QUICKSTART.md.');
         }
+        return doc.data();
+    }
+
+    function setRegistrationOpen(isOpen) {
+        return db.collection('config').doc('settings').update({ registrationOpen: isOpen });
     }
 
     /**
-     * Get a participant by ID
-     * @param {string} participantId - Participant document ID
-     * @returns {Promise<Object|null>} - Participant object or null
+     * Save a complete draw. All or nothing; replaces any earlier draw.
+     * ponytail: one batch holds 500 writes, so up to 499 participants
+     * @param {Array<{giverId: string, encryptedAssignment: string}>} assignments
      */
-    async function getParticipantById(participantId) {
-        try {
-            const doc = await db.collection('participants').doc(participantId).get();
-
-            if (!doc.exists) {
-                return null;
-            }
-
-            return {
-                id: doc.id,
-                ...doc.data()
-            };
-        } catch (error) {
-            console.error('Failed to find participant:', error);
-            throw new Error('Failed to find participant: ' + error.message);
-        }
-    }
-
-    /**
-     * Create an assignment
-     * @param {string} participantId - Participant document ID
-     * @param {string} encryptedData - Base64-encoded encrypted assignment
-     * @returns {Promise<string>} - Assignment document ID
-     */
-    async function createAssignment(participantId, encryptedData) {
-        try {
-            const assignmentData = {
-                participantId: participantId,
-                encryptedAssignment: encryptedData,
-                createdAt: new Date().toISOString()
-            };
-
-            const docRef = await db.collection('assignments').add(assignmentData);
-
-            console.log('Assignment created with ID:', docRef.id);
-
-    
-            try {
-                await db.collection('participants').doc(participantId).update({"hasAssignment": true});
-                console.log('participant hasRegistration' + participantId + ' updated successfully');
-            } catch (error) {
-                console.error('Failed to update config:', error);
-                throw new Error('Failed to update configuration: ' + error.message);
-            }
-    
-
-            return docRef.id;
-        } catch (error) {
-            console.error('Failed to create assignment:', error);
-            throw new Error('Failed to save assignment: ' + error.message);
-        }
-    }
-
-    /**
-     * Get assignment by participant ID
-     * @param {string} participantId - Participant document ID
-     * @returns {Promise<Object|null>} - Assignment object or null
-     */
-    async function getAssignmentByParticipantId(participantId) {
-        try {
-            const snapshot = await db.collection('assignments')
-                .where('participantId', '==', participantId)
-                .get();
-
-            if (snapshot.empty) {
-                return null;
-            }
-
-            const doc = snapshot.docs[0];
-            return {
-                id: doc.id,
-                ...doc.data()
-            };
-        } catch (error) {
-            console.error('Failed to find assignment:', error);
-            throw new Error('Failed to load assignment: ' + error.message);
-        }
-    }
-
-    /**
-     * Get config document
-     * @returns {Promise<Object>} - Config object
-     */
-    async function getConfig() {
-        try {
-            const doc = await db.collection('config').doc('settings').get();
-
-            if (!doc.exists) {
-                // Return default config if not exists
-                return {
-                    adminPasswordHash: '',
-                    assignmentsGenerated: false,
-                    generatedAt: null
-                };
-            }
-
-            return doc.data();
-        } catch (error) {
-            console.error('Failed to fetch config:', error);
-            throw new Error('Failed to load configuration: ' + error.message);
-        }
-    }
-
-    /**
-     * Update config document
-     * @param {Object} updates - Fields to update
-     * @returns {Promise<void>}
-     */
-    async function updateConfig(updates) {
-        try {
-            await db.collection('config').doc('settings').set(updates, { merge: true });
-            console.log('Config updated successfully');
-        } catch (error) {
-            console.error('Failed to update config:', error);
-            throw new Error('Failed to update configuration: ' + error.message);
-        }
-    }
-
-    /**
-     * Check if config document exists and has admin password
-     * @returns {Promise<boolean>}
-     */
-    async function checkConfigExists() {
-        try {
-            const doc = await db.collection('config').doc('settings').get();
-            return doc.exists && doc.data().adminPasswordHash;
-        } catch (error) {
-            console.error('Failed to check config:', error);
-            return false;
-        }
-    }
-
-    /**
-     * Check if any assignments have been generated
-     * @returns {Promise<boolean>}
-     */
-    async function checkAssignmentsExist() {
-        try {
-            const snapshot = await db.collection('assignments').limit(1).get();
-            return !snapshot.empty;
-        } catch (error) {
-            console.error('Failed to check assignments:', error);
-            return false;
-        }
-    }
-
-    /**
-     * Delete all assignments (for resetting)
-     * @returns {Promise<void>}
-     */
-    async function deleteAllAssignments() {
-        try {
-            const snapshot = await db.collection('assignments').get();
-            const batch = db.batch();
-
-            snapshot.forEach(doc => {
-                batch.delete(doc.ref);
-            });
-
-            await batch.commit();
-
-            // Reset all participants' hasAssignment flags
-            const participants = await db.collection('participants').get();
-            const participantBatch = db.batch();
-
-            participants.forEach(doc => {
-                participantBatch.update(doc.ref, { hasAssignment: false });
-            });
-
-            await participantBatch.commit();
-
-            console.log('All assignments deleted successfully');
-        } catch (error) {
-            console.error('Failed to delete assignments:', error);
-            throw new Error('Failed to reset assignments: ' + error.message);
-        }
+    function saveDraw(assignments) {
+        const createdAt = new Date().toISOString();
+        const batch = db.batch();
+        assignments.forEach(({ giverId, encryptedAssignment }) => {
+            batch.set(db.collection('assignments').doc(giverId), { encryptedAssignment, createdAt });
+        });
+        batch.update(db.collection('config').doc('settings'), {
+            assignmentsGenerated: true,
+            generatedAt: createdAt
+        });
+        return batch.commit();
     }
 
     // Public API
     return {
         initialize,
-        createParticipant,
+        register,
+        signIn,
+        signOut,
         getAllParticipants,
-        getParticipantByEmail,
-        getParticipantById,
-        createAssignment,
-        getAssignmentByParticipantId,
-        getConfig,
-        updateConfig,
-        checkConfigExists,
-        checkAssignmentsExist,
-        deleteAllAssignments
+        getAssignment,
+        getSettings,
+        setRegistrationOpen,
+        saveDraw
     };
 })();

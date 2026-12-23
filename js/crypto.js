@@ -1,10 +1,13 @@
 // Cryptography Module - Web Crypto API Wrapper
-// Handles RSA-OAEP key generation, encryption, and decryption
+// Password key derivation, private key wrapping and RSA-OAEP assignment encryption
 
 const CryptoModule = (function() {
     'use strict';
 
-    // Check if Web Crypto API is available
+    const RSA = { name: 'RSA-OAEP', hash: 'SHA-256' };
+    const PBKDF2_ITERATIONS = 600000;
+    const encoder = new TextEncoder();
+
     function checkCryptoSupport() {
         if (!window.crypto || !window.crypto.subtle) {
             throw new Error('Web Crypto API is not available. Please use HTTPS or a modern browser.');
@@ -12,188 +15,141 @@ const CryptoModule = (function() {
     }
 
     /**
-     * Generate an RSA-OAEP key pair
-     * @returns {Promise<{publicKey: Object, privateKey: Object}>} - Public and private keys in JWK format
+     * Canonical form of a name, so capitals and spacing don't matter at login
      */
-    async function generateKeyPair() {
-        checkCryptoSupport();
-
-        try {
-            // Generate RSA-OAEP key pair
-            const keyPair = await window.crypto.subtle.generateKey(
-                {
-                    name: 'RSA-OAEP',
-                    modulusLength: 2048,
-                    publicExponent: new Uint8Array([1, 0, 1]), // 65537
-                    hash: 'SHA-256'
-                },
-                true, // extractable
-                ['encrypt', 'decrypt']
-            );
-
-            // Export public key to JWK format
-            const publicKeyJwk = await window.crypto.subtle.exportKey(
-                'jwk',
-                keyPair.publicKey
-            );
-
-            // Export private key to JWK format
-            const privateKeyJwk = await window.crypto.subtle.exportKey(
-                'jwk',
-                keyPair.privateKey
-            );
-
-            return {
-                publicKey: publicKeyJwk,
-                privateKey: privateKeyJwk
-            };
-        } catch (error) {
-            console.error('Key generation failed:', error);
-            throw new Error('Failed to generate cryptographic keys: ' + error.message);
-        }
+    function normalizeName(name) {
+        return name.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
     }
 
     /**
-     * Encrypt assignment data with a public key
-     * @param {Object} publicKeyJwk - Public key in JWK format
-     * @param {Object} assignmentData - Assignment data to encrypt
+     * Derive everything needed to log in from a name and password.
+     * loginSecret is sent to Firebase; encryptionKey never leaves the browser.
+     * HKDF makes them independent: knowing one doesn't reveal the other.
+     * @returns {Promise<{loginId: string, loginSecret: string, encryptionKey: CryptoKey}>}
+     */
+    async function deriveCredentials(name, password, projectId) {
+        checkCryptoSupport();
+        const subtle = window.crypto.subtle;
+        const normalized = normalizeName(name);
+
+        const nameHash = await subtle.digest('SHA-256', encoder.encode(normalized));
+        const passwordKey = await subtle.importKey(
+            'raw', encoder.encode(password.normalize('NFKC')), 'PBKDF2', false, ['deriveBits']);
+        const master = await subtle.deriveBits({
+            name: 'PBKDF2',
+            hash: 'SHA-256',
+            salt: encoder.encode(`namesfromhat:${projectId}:${normalized}`),
+            iterations: PBKDF2_ITERATIONS
+        }, passwordKey, 256);
+
+        const masterKey = await subtle.importKey('raw', master, 'HKDF', false, ['deriveBits', 'deriveKey']);
+        const hkdf = info => ({
+            name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(), info: encoder.encode(info)
+        });
+
+        return {
+            loginId: toHex(nameHash).slice(0, 32),
+            loginSecret: toHex(await subtle.deriveBits(hkdf('login'), masterKey, 256)),
+            encryptionKey: await subtle.deriveKey(
+                hkdf('encryption'), masterKey, { name: 'AES-GCM', length: 256 }, false, ['wrapKey', 'unwrapKey'])
+        };
+    }
+
+    /**
+     * Generate an RSA-OAEP key pair
+     * @returns {Promise<{publicKey: Object, privateKey: CryptoKey}>} - Public key as JWK
+     */
+    async function generateKeyPair() {
+        checkCryptoSupport();
+        const pair = await window.crypto.subtle.generateKey({
+            ...RSA,
+            modulusLength: 2048,
+            publicExponent: new Uint8Array([1, 0, 1]) // 65537
+        }, true, ['encrypt', 'decrypt']);
+
+        return {
+            publicKey: await window.crypto.subtle.exportKey('jwk', pair.publicKey),
+            privateKey: pair.privateKey
+        };
+    }
+
+    /**
+     * Encrypt a private key with the password-derived key
+     * @returns {Promise<{wrappedKey: string, iv: string}>} - Base64 values, safe to store
+     */
+    async function wrapPrivateKey(privateKey, encryptionKey) {
+        const iv = window.crypto.getRandomValues(new Uint8Array(12));
+        const wrapped = await window.crypto.subtle.wrapKey(
+            'pkcs8', privateKey, encryptionKey, { name: 'AES-GCM', iv });
+        return { wrappedKey: arrayBufferToBase64(wrapped), iv: arrayBufferToBase64(iv) };
+    }
+
+    /**
+     * Decrypt a stored private key. The result can't be exported from the browser.
+     * @returns {Promise<CryptoKey>}
+     */
+    function unwrapPrivateKey({ wrappedKey, iv }, encryptionKey) {
+        return window.crypto.subtle.unwrapKey(
+            'pkcs8', base64ToArrayBuffer(wrappedKey), encryptionKey,
+            { name: 'AES-GCM', iv: base64ToArrayBuffer(iv) },
+            RSA, false, ['decrypt']);
+    }
+
+    /**
+     * Encrypt assignment data with a public key.
+     * RSA-2048 OAEP fits at most 190 bytes, so keep the data small.
      * @returns {Promise<string>} - Base64-encoded ciphertext
      */
     async function encryptAssignment(publicKeyJwk, assignmentData) {
-        checkCryptoSupport();
-
-        try {
-            // Import the public key
-            const publicKey = await window.crypto.subtle.importKey(
-                'jwk',
-                publicKeyJwk,
-                {
-                    name: 'RSA-OAEP',
-                    hash: 'SHA-256'
-                },
-                false,
-                ['encrypt']
-            );
-
-            // Convert assignment data to JSON string, then to bytes
-            const encoder = new TextEncoder();
-            const data = encoder.encode(JSON.stringify(assignmentData));
-
-            // Encrypt the data
-            const encryptedData = await window.crypto.subtle.encrypt(
-                { name: 'RSA-OAEP' },
-                publicKey,
-                data
-            );
-
-            // Convert to base64 for storage
-            return arrayBufferToBase64(encryptedData);
-        } catch (error) {
-            console.error('Encryption failed:', error);
-            throw new Error('Failed to encrypt assignment: ' + error.message);
-        }
+        const publicKey = await window.crypto.subtle.importKey('jwk', publicKeyJwk, RSA, false, ['encrypt']);
+        const encrypted = await window.crypto.subtle.encrypt(
+            { name: 'RSA-OAEP' }, publicKey, encoder.encode(JSON.stringify(assignmentData)));
+        return arrayBufferToBase64(encrypted);
     }
 
     /**
      * Decrypt assignment data with a private key
-     * @param {Object} privateKeyJwk - Private key in JWK format
-     * @param {string} base64Encrypted - Base64-encoded ciphertext
      * @returns {Promise<Object>} - Decrypted assignment data
      */
-    async function decryptAssignment(privateKeyJwk, base64Encrypted) {
-        checkCryptoSupport();
-
-        try {
-            // Import the private key
-            const privateKey = await window.crypto.subtle.importKey(
-                'jwk',
-                privateKeyJwk,
-                {
-                    name: 'RSA-OAEP',
-                    hash: 'SHA-256'
-                },
-                false,
-                ['decrypt']
-            );
-
-            // Convert base64 to ArrayBuffer
-            const encryptedData = base64ToArrayBuffer(base64Encrypted);
-
-            // Decrypt the data
-            const decryptedData = await window.crypto.subtle.decrypt(
-                { name: 'RSA-OAEP' },
-                privateKey,
-                encryptedData
-            );
-
-            // Convert bytes back to JSON object
-            const decoder = new TextDecoder();
-            const jsonString = decoder.decode(decryptedData);
-            return JSON.parse(jsonString);
-        } catch (error) {
-            console.error('Decryption failed:', error);
-
-            // Provide more specific error messages
-            if (error.name === 'OperationError') {
-                throw new Error('Wrong private key or corrupted data');
-            } else if (error instanceof SyntaxError) {
-                throw new Error('Decrypted data is not valid JSON');
-            } else {
-                throw new Error('Failed to decrypt assignment: ' + error.message);
-            }
-        }
+    async function decryptAssignment(privateKey, base64Encrypted) {
+        const decrypted = await window.crypto.subtle.decrypt(
+            { name: 'RSA-OAEP' }, privateKey, base64ToArrayBuffer(base64Encrypted));
+        return JSON.parse(new TextDecoder().decode(decrypted));
     }
 
     /**
-     * Hash a password with SHA-256
-     * @param {string} password - Password to hash
-     * @returns {Promise<string>} - Hex-encoded hash
+     * Unbiased cryptographically random integer from 0 to max - 1
      */
-    async function hashPassword(password) {
-        checkCryptoSupport();
-
-        try {
-            const encoder = new TextEncoder();
-            const data = encoder.encode(password);
-            const hashBuffer = await window.crypto.subtle.digest('SHA-256', data);
-
-            // Convert to hex string
-            const hashArray = Array.from(new Uint8Array(hashBuffer));
-            const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-
-            return hashHex;
-        } catch (error) {
-            console.error('Password hashing failed:', error);
-            throw new Error('Failed to hash password: ' + error.message);
-        }
+    function randomInt(max) {
+        const limit = Math.floor(2 ** 32 / max) * max;
+        const value = new Uint32Array(1);
+        do {
+            window.crypto.getRandomValues(value);
+        } while (value[0] >= limit);
+        return value[0] % max;
     }
 
-    // Helper function: ArrayBuffer to Base64
+    function toHex(buffer) {
+        return Array.from(new Uint8Array(buffer), b => b.toString(16).padStart(2, '0')).join('');
+    }
+
     function arrayBufferToBase64(buffer) {
-        const bytes = new Uint8Array(buffer);
-        let binary = '';
-        for (let i = 0; i < bytes.byteLength; i++) {
-            binary += String.fromCharCode(bytes[i]);
-        }
-        return window.btoa(binary);
+        return window.btoa(String.fromCharCode(...new Uint8Array(buffer)));
     }
 
-    // Helper function: Base64 to ArrayBuffer
     function base64ToArrayBuffer(base64) {
-        const binary = window.atob(base64);
-        const bytes = new Uint8Array(binary.length);
-        for (let i = 0; i < binary.length; i++) {
-            bytes[i] = binary.charCodeAt(i);
-        }
-        return bytes.buffer;
+        return Uint8Array.from(window.atob(base64), c => c.charCodeAt(0)).buffer;
     }
 
     // Public API
     return {
+        checkCryptoSupport,
+        deriveCredentials,
         generateKeyPair,
+        wrapPrivateKey,
+        unwrapPrivateKey,
         encryptAssignment,
         decryptAssignment,
-        hashPassword,
-        checkCryptoSupport
+        randomInt
     };
 })();
