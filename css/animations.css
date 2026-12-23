@@ -1,249 +1,64 @@
-/* Animations and Loading States */
+/* Motion. Paper moves; nothing else does. */
 
-/* Loading Spinner */
+/* A new view is pulled a little way up out of the hat */
+.view.active {
+    animation: pull-up 0.35s var(--ease-out);
+}
+
+@keyframes pull-up {
+    from {
+        transform: translateY(24px);
+    }
+}
+
+/* Your name lands on the page after registering */
+.name-slip {
+    animation: drop 0.6s var(--ease-out);
+}
+
+@keyframes drop {
+    from {
+        transform: translateY(-80px) rotate(14deg);
+        opacity: 0;
+    }
+}
+
+/* Loading */
 .loading-spinner {
     text-align: center;
     padding: 40px 20px;
+    color: var(--text-secondary);
 }
 
 .spinner {
-    width: 50px;
-    height: 50px;
-    margin: 0 auto 20px;
-    border: 4px solid var(--border-color);
-    border-top: 4px solid var(--primary-color);
+    width: 44px;
+    height: 44px;
+    margin: 0 auto 16px;
+    border: 5px solid var(--divider);
+    border-top-color: var(--ribbon);
     border-radius: 50%;
     animation: spin 1s linear infinite;
 }
 
 @keyframes spin {
-    0% {
-        transform: rotate(0deg);
-    }
-    100% {
+    to {
         transform: rotate(360deg);
     }
 }
 
-.loading-spinner p {
-    color: var(--text-secondary);
-    font-weight: 500;
-}
-
-/* Fade In Animation */
-.view.active {
-    animation: fadeIn 0.3s ease-in;
-}
-
-@keyframes fadeIn {
-    from {
-        opacity: 0;
-        transform: translateY(10px);
+@media (prefers-reduced-motion: reduce) {
+    .view.active,
+    .name-slip {
+        animation: none;
     }
-    to {
-        opacity: 1;
-        transform: translateY(0);
+
+    .slip,
+    .slip-panel,
+    .btn {
+        transition: none;
     }
-}
 
-/* Success Screen Animation */
-.success-screen {
-    animation: scaleIn 0.4s ease-out;
-}
-
-@keyframes scaleIn {
-    from {
-        opacity: 0;
-        transform: scale(0.9);
-    }
-    to {
-        opacity: 1;
-        transform: scale(1);
-    }
-}
-
-/* Success Icon Animation */
-.success-icon {
-    animation: bounceIn 0.6s ease-out;
-}
-
-@keyframes bounceIn {
-    0% {
-        opacity: 0;
-        transform: scale(0.3);
-    }
-    50% {
-        opacity: 1;
-        transform: scale(1.05);
-    }
-    70% {
-        transform: scale(0.9);
-    }
-    100% {
-        transform: scale(1);
-    }
-}
-
-/* Assignment Card Animation */
-.assignment-card {
-    animation: slideUp 0.5s ease-out;
-}
-
-@keyframes slideUp {
-    from {
-        opacity: 0;
-        transform: translateY(30px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-/* Error Message Animation */
-.error-message {
-    animation: shake 0.5s ease-in-out;
-}
-
-@keyframes shake {
-    0%, 100% {
-        transform: translateX(0);
-    }
-    10%, 30%, 50%, 70%, 90% {
-        transform: translateX(-5px);
-    }
-    20%, 40%, 60%, 80% {
-        transform: translateX(5px);
-    }
-}
-
-/* Button Click Animation */
-.btn:active {
-    transform: scale(0.95);
-}
-
-/* Hover Glow Effect */
-.btn-primary:hover {
-    box-shadow: 0 0 20px rgba(59, 130, 246, 0.4);
-}
-
-/* Card Hover Effect */
-.card {
-    transition: transform 0.3s ease, box-shadow 0.3s ease;
-}
-
-.card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.5);
-}
-
-/* Pulse Animation for Warnings */
-.warning-box {
-    animation: pulse 2s ease-in-out infinite;
-}
-
-@keyframes pulse {
-    0%, 100% {
-        box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.4);
-    }
-    50% {
-        box-shadow: 0 0 0 8px rgba(245, 158, 11, 0);
-    }
-}
-
-/* Table Row Fade In */
-table tbody tr {
-    animation: fadeInRow 0.3s ease-in;
-}
-
-@keyframes fadeInRow {
-    from {
-        opacity: 0;
-        transform: translateX(-10px);
-    }
-    to {
-        opacity: 1;
-        transform: translateX(0);
-    }
-}
-
-/* Smooth Transitions */
-.view,
-.card,
-.btn,
-input,
-textarea,
-.nav-btn {
-    transition: all 0.3s ease;
-}
-
-/* Progress Bar (optional for future use) */
-.progress-bar {
-    width: 100%;
-    height: 4px;
-    background: var(--border-color);
-    border-radius: 2px;
-    overflow: hidden;
-    margin: 20px 0;
-}
-
-.progress-fill {
-    height: 100%;
-    background: linear-gradient(90deg, var(--primary-color), var(--secondary-color));
-    animation: progress 2s ease-in-out;
-}
-
-@keyframes progress {
-    from {
-        width: 0%;
-    }
-    to {
-        width: 100%;
-    }
-}
-
-/* Tooltip Animation (for future enhancements) */
-.tooltip {
-    position: relative;
-    display: inline-block;
-}
-
-.tooltip .tooltiptext {
-    visibility: hidden;
-    opacity: 0;
-    background-color: #333;
-    color: #fff;
-    text-align: center;
-    padding: 8px 12px;
-    border-radius: 6px;
-    position: absolute;
-    z-index: 1;
-    bottom: 125%;
-    left: 50%;
-    transform: translateX(-50%);
-    transition: opacity 0.3s, visibility 0.3s;
-    white-space: nowrap;
-    font-size: 0.85rem;
-}
-
-.tooltip:hover .tooltiptext {
-    visibility: visible;
-    opacity: 1;
-}
-
-/* Skeleton Loading (for future enhancements) */
-.skeleton {
-    background: linear-gradient(90deg, var(--card-bg) 25%, var(--border-color) 50%, var(--card-bg) 75%);
-    background-size: 200% 100%;
-    animation: loading 1.5s infinite;
-    border-radius: 4px;
-}
-
-@keyframes loading {
-    0% {
-        background-position: 200% 0;
-    }
-    100% {
-        background-position: -200% 0;
+    .spinner {
+        animation-duration: 3s;
     }
 }

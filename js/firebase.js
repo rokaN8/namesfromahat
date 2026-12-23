@@ -46,9 +46,20 @@ const FirebaseModule = (function() {
             'auth/wrong-password': 'Wrong name or password.',
             'auth/too-many-requests': 'Too many attempts. Please wait a few minutes and try again.',
             'auth/network-request-failed': 'Could not connect. Please check your internet connection.',
-            'auth/operation-not-allowed': 'Email/Password sign-in is not enabled in Firebase. Please contact the admin.'
+            'auth/operation-not-allowed': 'Login is not set up yet. Ask the admin to enable Email/Password sign-in in Firebase.',
+            'unavailable': 'Could not connect. Please check your internet connection.',
+            'permission-denied': 'Access was refused. Sign out, log in again, and ask the admin if it keeps happening.'
         };
-        return messages[error.code] ? new Error(messages[error.code]) : error;
+        if (messages[error.code]) return new Error(messages[error.code]);
+        // Our own errors have no code. Don't show Firebase or browser internals.
+        return error.code || error instanceof DOMException
+            ? new Error('Something went wrong. Please try again, and tell the admin if it keeps happening.')
+            : error;
+    }
+
+    // An error the registration form can show under the right field
+    function fieldError(field, message) {
+        return Object.assign(new Error(message), { field });
     }
 
     /**
@@ -85,7 +96,7 @@ const FirebaseModule = (function() {
             if (error.code === 'permission-denied') {
                 // Nothing was saved, so free the name for another attempt
                 await user.delete();
-                throw new Error('The registration code is wrong, or registration is closed.');
+                throw fieldError('registration-code', 'This code is wrong, or registration has closed. Check it with the person who sent it.');
             }
             await auth.signOut();
             throw error;
@@ -98,7 +109,7 @@ const FirebaseModule = (function() {
      * The name exists. Continue only if it's this person's own unfinished registration.
      */
     async function resumeRegistration(email, loginSecret) {
-        const taken = new Error('That name is already registered. If it\'s you, log in instead. Otherwise, add a surname or initial.');
+        const taken = fieldError('name', 'This name is already registered. If it\'s you, log in instead. Otherwise, add a surname or initial.');
         let user;
         try {
             user = (await auth.signInWithEmailAndPassword(email, loginSecret)).user;
@@ -207,6 +218,7 @@ const FirebaseModule = (function() {
     // Public API
     return {
         initialize,
+        friendlyError,
         register,
         signIn,
         signOut,
