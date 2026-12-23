@@ -16,7 +16,7 @@
             document.getElementById('participants-list-tbody').innerHTML = participants.map((p, index) => `
                 <tr>
                     <td>${index + 1}</td>
-                    <td>${Utils.sanitizeHTML(p.name)}</td>
+                    <td>${Utils.sanitizeHTML(Utils.maskName(p.name))}</td>
                     <td>${Utils.formatDate(p.registeredAt)}</td>
                 </tr>`).join('');
         } catch (error) {

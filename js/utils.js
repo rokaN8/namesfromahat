@@ -17,6 +17,14 @@ const Utils = (function() {
         return div.innerHTML;
     }
 
+    /**
+     * First two characters plus four stars, so the length isn't revealed either.
+     * Display only: the full name is still in the data sent to the browser.
+     */
+    function maskName(name) {
+        return Array.from(name).slice(0, 2).join('') + '****';
+    }
+
     function showError(elementId, message) {
         const element = document.getElementById(elementId);
         element.textContent = message;
@@ -53,6 +61,7 @@ const Utils = (function() {
     return {
         isValidName,
         sanitizeHTML,
+        maskName,
         showError,
         hideError,
         showLoading,
