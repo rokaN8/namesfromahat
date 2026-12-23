@@ -2,6 +2,8 @@
 
 A web app for drawing names. People register with their name and a password, an admin runs the draw, and each person can see only their own match.
 
+**Site**: https://rokan8.github.io/namesfromahat/
+
 ## Features
 
 - **Simple registration**: registration code, name and password. No email address.
